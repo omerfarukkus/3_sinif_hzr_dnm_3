@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İnteraktif Hazırbulunuşluk Sınavı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: #4e54c8;
+            background: -webkit-linear-gradient(to right, #8f94fb, #4e54c8);
+            background: linear-gradient(to right, #8f94fb, #4e54c8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 600px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .chalkboard {
+            background-color: #2c3e50;
+            background-image: url('https://www.transparenttextures.com/patterns/subtle-grunge.png');
+            border-radius: 15px;
+            padding: 1.5rem;
+            border: 8px solid #8B4513; /* Tahta çerçeve */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            color: white;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .hud { /* Heads-Up Display */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            color: white;
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .option {
+            background-color: #3498db;
+            color: white;
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+            font-size: 1.1rem;
+            text-align: center;
+        }
+
+        .option:hover {
+            transform: scale(1.03);
+        }
+        
+        .option.correct { background-color: #2ecc71; }
+        .option.incorrect { background-color: #e74c3c; }
+        .option.disabled { pointer-events: none; opacity: 0.7; }
+
+        .start-screen, .result-screen {
+            text-align: center;
+            color: white;
+        }
+        
+        .result-screen h2 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .stars {
+            font-size: 3rem;
+            color: #f1c40f;
+            margin: 1rem 0;
+        }
+        
+        .stars .star.dim {
+            color: #7f8c8d;
+        }
+
+        .button {
+            background-color: #f1c40f;
+            color: #2c3e50;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 10px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .button:hover {
+            background-color: #f39c12;
+        }
+        
+        .feedback-toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            color: white;
+            font-size: 1.25rem;
+            font-weight: 700;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s ease, top 0.3s ease;
+        }
+
+        .feedback-toast.show {
+            opacity: 1;
+            top: 40px;
+        }
+
+        .feedback-toast.correct { background-color: #2ecc71; }
+        .feedback-toast.incorrect { background-color: #e74c3c; }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        
+        <div id="start-screen" class="start-screen">
+            <div class="chalkboard">
+                <h1 class="text-4xl font-bold mb-4">☀️ 3. Sınıf ☀️</h1>
+                <p class="text-xl mb-8">Hazırbulunuşluk Sınavı-3</p>
+                <p class="mb-8">20 soruluk bu teste hazır mısın? 4 yanlış yapma hakkın var. Başarılar!</p>
+                <button id="start-btn" class="button">Başla!</button>
+            </div>
+        </div>
+
+        <div id="quiz-screen" class="hidden">
+             <div class="hud">
+                <div class="hud-item" id="question-counter">Soru: 1/20</div>
+                <div class="hud-item" id="lives">
+                    <span>❤️</span><span>❤️</span><span>❤️</span><span>❤️</span>
+                </div>
+            </div>
+            <div class="chalkboard">
+                <div id="question-container">
+                    <p id="question-text" class="text-2xl font-semibold mb-6 text-center"></p>
+                    <div id="options-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="result-screen hidden">
+             <div class="chalkboard">
+                <h2 id="result-title">Test Bitti!</h2>
+                <p class="text-xl mb-4">Skorun: <span id="final-score"></span></p>
+                <div class="stars" id="stars-container"></div>
+                <button id="restart-btn" class="button">Tekrar Oyna</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="feedback-toast" class="feedback-toast"></div>
+
+    <script>
+        const questions = [
+            { question: '"Atatürk" kelimesi kaç heceden oluşmaktadır?', options: ['2', '3', '4'], answer: 1 },
+            { question: '"Okula gittim ama ders boştu." cümlesinin sonuna hangi noktalama işareti konulmalıdır?', options: ['Soru İşareti (?)', 'Ünlem İşareti (!)', 'Nokta (.)'], answer: 2 },
+            { question: '"Öğrenci" kelimesinin eş anlamlısı aşağıdakilerden hangisidir?', options: ['Mektep', 'Talebe', 'Öğretmen'], answer: 1 },
+            { question: 'Aşağıdakilerden hangisi bir özel isimdir?', options: ['Şehir', 'Ankara', 'Ülke'], answer: 1 },
+            { question: '"Siyah" kelimesinin zıt anlamlısı nedir?', options: ['Kara', 'Beyaz', 'Gri'], answer: 1 },
+            { question: 'Aşağıdaki kelimelerden hangisi çoğul bir isimdir?', options: ['Ağaç', 'Çocuklar', 'Kalem'], answer: 1 },
+            { question: '"8 onluk ve 4 birlikten" oluşan sayı kaçtır?', options: ['48', '80', '84'], answer: 2 },
+            { question: "Ali'nin 45 lirası vardı. Babası 25 lira daha verdi. Ali'nin toplam kaç lirası oldu?", options: ['60', '70', '80'], answer: 1 },
+            { question: 'Bir kutuda 8 kalem vardır. 5 kutuda toplam kaç kalem olur?', options: ['40', '35', '45'], answer: 0 },
+            { question: 'Bir bütün elma kaç çeyrek elma eder?', options: ['2', '4', '6'], answer: 1 },
+            { question: '95 - 32 işleminin sonucu kaçtır?', options: ['63', '53', '73'], answer: 0 },
+            { question: '18 tane cevizi 3 arkadaş eşit olarak paylaşırsa her birine kaç ceviz düşer?', options: ['5', '6', '7'], answer: 1 },
+            { question: 'Aşağıdakilerden hangisi fiziksel bir özelliğimizdir?', options: ['Sevdiğimiz yemek', 'Saç rengimiz', 'En sevdiğimiz ders'], answer: 1 },
+            { question: 'Aşağıdakilerden hangisi temel bir ihtiyacımızdır?', options: ['Oyuncak araba', 'Beslenme', 'Sinemaya gitmek'], answer: 1 },
+            { question: 'Hangi ulaşım aracı demir yolunda kullanılır?', options: ['Uçak', 'Gemi', 'Tren'], answer: 2 },
+            { question: 'What is this? (Bu nedir? - 🍎)', options: ['Banana', 'Apple', 'Orange'], answer: 1 },
+            { question: 'What color is the sky? (Gökyüzü ne renktir?)', options: ['It is green.', 'It is red.', 'It is blue.'], answer: 2 },
+            { question: '4 + 5 = ? işleminin İngilizce sonucu nedir?', options: ['Seven', 'Eight', 'Nine'], answer: 2 },
+            { question: '"Ben yüzebilirim." cümlesinin İngilizcesi hangisidir?', options: ['I can run.', 'I can swim.', 'I can fly.'], answer: 1 },
+            { question: 'How many cats are there? (Kaç tane kedi var? - 🐈🐈🐈)', options: ['Two', 'Three', 'Four'], answer: 1 }
+        ];
+
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+
+        const questionCounterEl = document.getElementById('question-counter');
+        const livesEl = document.getElementById('lives');
+        const questionTextEl = document.getElementById('question-text');
+        const optionsContainerEl = document.getElementById('options-container');
+        
+        const finalScoreEl = document.getElementById('final-score');
+        const starsContainerEl = document.getElementById('stars-container');
+        const feedbackToastEl = document.getElementById('feedback-toast');
+
+        let currentQuestionIndex, score, lives;
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        function startGame() {
+            currentQuestionIndex = 0;
+            score = 0;
+            lives = 4;
+            
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            
+            updateHUD();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            optionsContainerEl.innerHTML = '';
+            const currentQuestion = questions[currentQuestionIndex];
+            questionTextEl.textContent = currentQuestion.question;
+
+            const optionColors = ['#3498db', '#9b59b6', '#1abc9c'];
+
+            currentQuestion.options.forEach((option, index) => {
+                const optionEl = document.createElement('div');
+                optionEl.textContent = option;
+                optionEl.classList.add('option');
+                optionEl.style.backgroundColor = optionColors[index % optionColors.length];
+                optionEl.addEventListener('click', () => selectAnswer(index, optionEl));
+                optionsContainerEl.appendChild(optionEl);
+            });
+        }
+
+        function selectAnswer(selectedIndex, selectedOptionEl) {
+            const currentQuestion = questions[currentQuestionIndex];
+            const isCorrect = selectedIndex === currentQuestion.answer;
+            
+            // Diğer seçenekleri devre dışı bırak
+            Array.from(optionsContainerEl.children).forEach(child => child.classList.add('disabled'));
+
+            if (isCorrect) {
+                score++;
+                selectedOptionEl.classList.add('correct');
+                showFeedback('Doğru!', 'correct');
+            } else {
+                lives--;
+                selectedOptionEl.classList.add('incorrect');
+                showFeedback('Yanlış!', 'incorrect');
+                // Doğru cevabı göster
+                optionsContainerEl.children[currentQuestion.answer].classList.add('correct');
+            }
+            
+            updateHUD();
+            
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length && lives > 0) {
+                    showQuestion();
+                } else {
+                    endGame();
+                }
+            }, 1500);
+        }
+
+        function updateHUD() {
+            questionCounterEl.textContent = `Soru: ${currentQuestionIndex + 1}/${questions.length}`;
+            livesEl.innerHTML = '';
+            for(let i = 0; i < 4; i++) {
+                const heart = document.createElement('span');
+                heart.textContent = i < lives ? '❤️' : '🖤';
+                livesEl.appendChild(heart);
+            }
+        }
+        
+        function showFeedback(message, type) {
+            feedbackToastEl.textContent = message;
+            feedbackToastEl.className = 'feedback-toast'; // Reset classes
+            feedbackToastEl.classList.add(type, 'show');
+            setTimeout(() => {
+                feedbackToastEl.classList.remove('show');
+            }, 1000);
+        }
+
+        function endGame() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+            finalScoreEl.textContent = `${score} / ${questions.length}`;
+            
+            starsContainerEl.innerHTML = '';
+            const percentage = (score / questions.length) * 100;
+            let starCount = 0;
+            if (percentage >= 85) {
+                starCount = 3;
+            } else if (percentage >= 60) {
+                starCount = 2;
+            } else if (percentage >= 40) {
+                starCount = 1;
+            }
+            
+            for(let i=0; i<3; i++){
+                const starEl = document.createElement('span');
+                starEl.textContent = '★';
+                starEl.classList.add('star');
+                if(i >= starCount) {
+                    starEl.classList.add('dim');
+                }
+                starsContainerEl.appendChild(starEl);
+            }
+        }
+
+    </script>
+</body>
+</html>
